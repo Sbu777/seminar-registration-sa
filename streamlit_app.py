@@ -1,0 +1,101 @@
+import streamlit as st
+import requests
+from datetime import datetime
+
+URL = st.secrets["SUPABASE_URL"]
+KEY = st.secrets["SUPABASE_KEY"]
+ADMIN_PW = st.secrets["ADMIN_PASSWORD"]
+H = {"apikey": KEY, "Authorization": f"Bearer {KEY}", "Content-Type": "application/json", "Prefer": "return=representation"}
+
+def get(t, q="select=*"):
+    try:
+        r = requests.get(f"{URL}/rest/v1/{t}?{q}", headers=H, timeout=15)
+        j = r.json()
+        return j if isinstance(j, list) else []
+    except:
+        return []
+def post(t, d):
+    try:
+        r = requests.post(f"{URL}/rest/v1/{t}", headers=H, json=d, timeout=15)
+        return r.status_code in [200, 201]
+    except:
+        return False
+
+st.set_page_config(page_title="Seminar Registration", page_icon="📝")
+st.title("🔥 BUSINESS SYSTEMS SEMINAR")
+st.subheader("By Sbusiso Malambe")
+st.info("TavernPro SA | StationeryPro SA | SpazaPro SA — Stock, Staff, Sales & Slips on your phone. Only R199 per shop.")
+st.caption("WhatsApp: 0761156354 | © 2026 Sbusiso Malambe")
+
+# LIVE COUNT
+regs = get("seminar_registrations", "select=*&order=created_at.desc")
+c1, c2, c3 = st.columns(3)
+c1.metric("Total Registered", len(regs))
+paid = len([r for r in regs if "Yes" in str(r.get("paid_status") or "")])
+c2.metric("Paid", paid)
+c3.metric("To Pay", len(regs) - paid)
+
+menu = st.sidebar.selectbox("Menu", ["Register Now", "Admin - View Registrations"])
+st.sidebar.caption("© 2026 Sbusiso Malambe")
+
+if menu == "Register Now":
+    st.header("📝 Register Now - FREE to Register")
+    st.warning("Fill this form, then pay R199 to secure your seat. WhatsApp 0761156354 for payment.")
+    name = st.text_input("Full Name *")
+    phone = st.text_input("WhatsApp Number * - e.g. 0761156354")
+    business = st.selectbox("What business do you have?", ["Tavern / Shebeen", "Stationery Shop", "Spaza Shop", "I want to start a business", "Other"])
+    system = st.multiselect("Which system do you want?", ["TavernPro SA", "StationeryPro SA", "SpazaPro SA", "All 3"])
+    location = st.text_input("Where are you from? - e.g. Bushbuckridge, Badplaas, Acornhoek")
+    paid_status = st.radio("Have you paid R199?", ["No, I will pay at seminar", "No, I will pay via EFT", "Yes, I paid"])
+    agree = st.checkbox("I want to attend the seminar")
+
+    if st.button("✅ REGISTER ME NOW", type="primary"):
+        if not name or not phone:
+            st.error("Please fill Name + WhatsApp Number!")
+        elif not agree:
+            st.error("Please tick 'I want to attend'")
+        else:
+            ok = post("seminar_registrations", {
+                "full_name": name,
+                "phone": phone,
+                "business_type": business,
+                "system_wanted": ", ".join(system) if system else "Not selected",
+                "location": location,
+                "paid_status": paid_status
+            })
+            if ok:
+                st.success(f"Sharp Sharp {name}! You are REGISTERED! 🎉")
+                st.balloons()
+                st.info(f"Next: Pay R199 to WhatsApp 0761156354 with reference: {name} - Seminar. Show this screen at the door.")
+                st.write(f"**Your Details:** {name} | {phone} | {business} | {', '.join(system)}")
+            else:
+                st.error("Failed - Check Supabase table created!")
+
+    st.divider()
+    st.subheader("📍 Seminar Details")
+    st.write("**Date:** Saturday 6 Dec, 10:00 AM - 12:00 PM (To be confirmed)")
+    st.write("**Venue:** Bushbuckridge Community Hall (To be confirmed)")
+    st.write("**Bring:** Your Phone + R199 if not paid")
+
+if menu == "Admin - View Registrations":
+    st.header("👑 Admin - All Registrations")
+    pw = st.text_input("Admin Password", type="password")
+    if st.button("Login Admin"):
+        if pw == ADMIN_PW:
+            st.session_state.admin = True
+        else:
+            st.error("Wrong password")
+    if st.session_state.get("admin"):
+        st.success(f"Total: {len(regs)} people")
+        for r in regs:
+            st.write(f"**{r.get('full_name')}** | {r.get('phone')} | {r.get('business_type')} | {r.get('system_wanted')} | {r.get('location')} | {r.get('paid_status')}")
+        # CSV Download
+        import csv, io
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(["Name", "Phone", "Business", "System", "Location", "Paid", "Date"])
+        for r in regs:
+            w.writerow([r.get("full_name"), r.get("phone"), r.get("business_type"), r.get("system_wanted"), r.get("location"), r.get("paid_status"), r.get("created_at")])
+        st.download_button("Download All Registrations CSV", data=buf.getvalue(), file_name="seminar_registrations.csv", mime="text/csv")
+
+st.caption("© 2026 Sbusiso Malambe | WhatsApp 0761156354")
