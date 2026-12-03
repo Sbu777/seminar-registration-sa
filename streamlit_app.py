@@ -14,16 +14,11 @@ def get(t, q="select=*"):
         return j if isinstance(j, list) else []
     except:
         return []
+
 def post(t, d):
     try:
         r = requests.post(f"{URL}/rest/v1/{t}", headers=H, json=d, timeout=15)
         return r.status_code in [200, 201]
-    except:
-        return False
-def patch(t, q, d):
-    try:
-        r = requests.patch(f"{URL}/rest/v1/{t}?{q}", headers=H, json=d, timeout=15)
-        return r.status_code in [200, 204]
     except:
         return False
 
@@ -32,11 +27,11 @@ st.set_page_config(page_title="Seminar Registration", page_icon="📝")
 # LOAD SETTINGS FROM ADMIN
 settings = get("seminar_settings", "select=*&id=eq.1")
 if settings:
-    S_DATE = settings[0].get("seminar_date") or "Saturday 6 Dec 2026"
-    S_VENUE = settings[0].get("seminar_venue") or "Bushbuckridge Community Hall"
+    S_DATE = settings[0].get("seminar_date") or "Saturday 12 Dec 2026"
+    S_VENUE = settings[0].get("seminar_venue") or "Tjakastad Insika School"
     S_TIME = settings[0].get("seminar_time") or "10:00 AM - 12:00 PM"
 else:
-    S_DATE, S_VENUE, S_TIME = "Saturday 6 Dec 2026", "Bushbuckridge Community Hall", "10:00 AM - 12:00 PM"
+    S_DATE, S_VENUE, S_TIME = "Saturday 12 Dec 2026", "Tjakastad Insika School", "10:00 AM - 12:00 PM"
 
 st.title("🔥 BUSINESS SYSTEMS SEMINAR")
 st.subheader("By Sbusiso Malambe")
@@ -47,9 +42,8 @@ st.caption("WhatsApp: 0761156354 | © 2026 Sbusiso Malambe")
 regs = get("seminar_registrations", "select=*&order=created_at.desc")
 c1, c2, c3 = st.columns(3)
 c1.metric("Total Registered", len(regs))
-paid = len([r for r in regs if "pay" in str(r.get("paid_status") or "").lower() and "free" not in str(r.get("paid_status") or "").lower()])
-c2.metric("Want To Pay", paid)
-c3.metric("Free Trial", len(regs) - paid)
+c2.metric("Free Trial", len(regs))
+c3.metric("Seminar Date", S_DATE)
 
 if "admin" not in st.session_state:
     st.session_state.admin = False
@@ -68,7 +62,7 @@ if menu == "Register Now":
     phone = st.text_input("WhatsApp Number * - e.g. 0761156354")
     business = st.selectbox("What business do you have?", ["Tavern / Shebeen", "Stationery Shop", "Spaza Shop", "I want to start a business", "Other"])
     system = st.multiselect("Which system do you want?", ["TavernPro SA", "StationeryPro SA", "SpazaPro SA", "All 3"])
-    location = st.text_input("Where are you from? - e.g. Bushbuckridge, Badplaas, Acornhoek")
+    location = st.text_input("Where are you from? - e.g. Tjakastad, Bushbuckridge, Badplaas, Acornhoek")
     paid_status = st.radio("What do you want?", ["FREE Trial - 1 MONTH FREE after seminar", "I want to pay R199 now", "I will decide after seminar"])
     agree = st.checkbox("I want to attend the seminar")
 
@@ -103,12 +97,17 @@ if menu == "Admin - View Registrations":
         new_venue = st.text_input("New Venue", value=S_VENUE)
         new_time = st.text_input("New Time", value=S_TIME)
         if st.button("💾 SAVE New Date & Venue", type="primary"):
-            ok = patch("seminar_settings", "id=eq.1", {"seminar_date": new_date, "seminar_venue": new_venue, "seminar_time": new_time})
+            # Strong way: Delete old + Create new - always works
+            try:
+                requests.delete(f"{URL}/rest/v1/seminar_settings?id=eq.1", headers=H, timeout=15)
+            except:
+                pass
+            ok = post("seminar_settings", {"id": 1, "seminar_date": new_date, "seminar_venue": new_venue, "seminar_time": new_time})
             if ok:
                 st.success("Saved! Everyone will see new date & venue now!")
                 st.rerun()
             else:
-                st.error("Failed to save - Did you run SQL for seminar_settings?")
+                st.error("Still failed - Check Supabase SQL ran with 1 row")
 
         st.divider()
         st.subheader(f"All Registrations: {len(regs)}")
