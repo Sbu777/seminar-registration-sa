@@ -33,22 +33,33 @@ st.set_page_config(page_title="Seminar Registration", page_icon="📝")
 settings = get("seminar_settings", "select=*&id=eq.1")
 if settings:
     S_DATE = settings[0].get("seminar_date") or "Saturday 12 Dec 2026"
-    S_VENUE = settings[0].get("seminar_venue") or "Matsulu Community Hall"
+    S_VENUE = settings[0].get("seminar_venue") or "Insika High School, Tjakastad"
     S_TIME = settings[0].get("seminar_time") or "10:00 AM - 12:00 PM"
 else:
-    S_DATE, S_VENUE, S_TIME = "Saturday 12 Dec 2026", "Matsulu Community Hall", "10:00 AM - 12:00 PM"
+    S_DATE, S_VENUE, S_TIME = "Saturday 12 Dec 2026", "Insika High School, Tjakastad", "10:00 AM - 12:00 PM"
+
+TOTAL_SEATS = 50
 
 st.title("🔥 BUSINESS SYSTEMS SEMINAR")
 st.subheader("By Sbusiso Malambe")
 st.success("🎉 FREE ENTRY + 1 MONTH FREE TRIAL! Come, learn, try for 1 MONTH FREE, then pay R199 only if you love it!")
 st.info("TavernPro SA | StationeryPro SA | SpazaPro SA — Stock, Staff, Sales & Slips on your phone.")
+st.warning("🚨 ONLY 50 SEATS AVAILABLE! REGISTER FIRST - REGISTER FAST! If you don't register, you might not get a seat!")
 st.caption("WhatsApp: 0761156354 | © 2026 Sbusiso Malambe")
 
 regs = get("seminar_registrations", "select=*&order=created_at.desc")
-c1, c2, c3 = st.columns(3)
+seats_left = max(0, TOTAL_SEATS - len(regs))
+
+c1, c2, c3, c4 = st.columns(4)
 c1.metric("Total Registered", len(regs))
-c2.metric("Free Trial", len(regs))
-c3.metric("Seminar Date", S_DATE)
+c2.metric("Seats Left", seats_left)
+c3.metric("Total Seats", TOTAL_SEATS)
+c4.metric("Seminar Date", S_DATE)
+
+if seats_left <= 0:
+    st.error("❌ SORRY - ALL 50 SEATS ARE FULL! WhatsApp 0761156354 to join waiting list.")
+elif seats_left <= 10:
+    st.error(f"⚠️ HURRY! Only {seats_left} seats left!")
 
 if "admin" not in st.session_state:
     st.session_state.admin = False
@@ -61,7 +72,9 @@ if menu == "Register Now":
     st.write(f"**📅 Date:** {S_DATE}")
     st.write(f"**📍 Venue:** {S_VENUE}")
     st.write(f"**⏰ Time:** {S_TIME}")
+    st.write(f"**🪑 Seats Left:** {seats_left} / {TOTAL_SEATS} - Register FAST!")
     st.write("**Bring:** Your Phone. No money needed today!")
+    st.write("**For:** Tavern / Shebeen, Stationery Shop, Spaza Shop AND People Who Wish To Start A Business - Beginners Welcome!")
 
     name = st.text_input("Full Name *")
     phone = st.text_input("WhatsApp Number * - e.g. 0761156354")
@@ -72,7 +85,9 @@ if menu == "Register Now":
     agree = st.checkbox("I want to attend the seminar")
 
     if st.button("✅ REGISTER ME NOW - FREE", type="primary"):
-        if not name or not phone:
+        if seats_left <= 0:
+            st.error("Sorry, all 50 seats are full! WhatsApp 0761156354 for waiting list.")
+        elif not name or not phone:
             st.error("Please fill Name + WhatsApp Number!")
         elif not agree:
             st.error("Please tick 'I want to attend'")
@@ -102,7 +117,6 @@ if menu == "Admin - View Registrations":
         new_venue = st.text_input("New Venue", value=S_VENUE)
         new_time = st.text_input("New Time", value=S_TIME)
         if st.button("💾 SAVE New Date & Venue", type="primary"):
-            # UPSERT - Create or Update in one go, no delete needed
             try:
                 up_h = {**H, "Prefer": "resolution=merge-duplicates,return=representation"}
                 r = requests.post(f"{URL}/rest/v1/seminar_settings", headers=up_h, json={"id": 1, "seminar_date": new_date, "seminar_venue": new_venue, "seminar_time": new_time}, timeout=15)
@@ -115,7 +129,7 @@ if menu == "Admin - View Registrations":
                 st.error(f"Error: {e}")
 
         st.divider()
-        st.subheader(f"All Registrations: {len(regs)}")
+        st.subheader(f"All Registrations: {len(regs)} / {TOTAL_SEATS} - Seats Left: {seats_left}")
         for r in regs:
             st.write(f"**{r.get('full_name')}** | {r.get('phone')} | {r.get('business_type')} | {r.get('system_wanted')} | {r.get('location')} | {r.get('paid_status')}")
         buf = io.StringIO()
