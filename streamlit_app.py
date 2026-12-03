@@ -18,8 +18,13 @@ def get(t, q="select=*"):
 def post(t, d):
     try:
         r = requests.post(f"{URL}/rest/v1/{t}", headers=H, json=d, timeout=15)
-        return r.status_code in [200, 201]
-    except:
+        if r.status_code in [200, 201]:
+            return True
+        else:
+            st.warning(f"Supabase says: {r.status_code} - {r.text[:300]}")
+            return False
+    except Exception as e:
+        st.warning(f"Error: {e}")
         return False
 
 st.set_page_config(page_title="Seminar Registration", page_icon="📝")
@@ -28,10 +33,10 @@ st.set_page_config(page_title="Seminar Registration", page_icon="📝")
 settings = get("seminar_settings", "select=*&id=eq.1")
 if settings:
     S_DATE = settings[0].get("seminar_date") or "Saturday 12 Dec 2026"
-    S_VENUE = settings[0].get("seminar_venue") or "Tjakastad Insika School"
+    S_VENUE = settings[0].get("seminar_venue") or "Matsulu Community Hall"
     S_TIME = settings[0].get("seminar_time") or "10:00 AM - 12:00 PM"
 else:
-    S_DATE, S_VENUE, S_TIME = "Saturday 12 Dec 2026", "Tjakastad Insika School", "10:00 AM - 12:00 PM"
+    S_DATE, S_VENUE, S_TIME = "Saturday 12 Dec 2026", "Matsulu Community Hall", "10:00 AM - 12:00 PM"
 
 st.title("🔥 BUSINESS SYSTEMS SEMINAR")
 st.subheader("By Sbusiso Malambe")
@@ -62,7 +67,7 @@ if menu == "Register Now":
     phone = st.text_input("WhatsApp Number * - e.g. 0761156354")
     business = st.selectbox("What business do you have?", ["Tavern / Shebeen", "Stationery Shop", "Spaza Shop", "I want to start a business", "Other"])
     system = st.multiselect("Which system do you want?", ["TavernPro SA", "StationeryPro SA", "SpazaPro SA", "All 3"])
-    location = st.text_input("Where are you from? - e.g. Tjakastad, Bushbuckridge, Badplaas, Acornhoek")
+    location = st.text_input("Where are you from? - e.g. Tjakastad, Bushbuckridge, Badplaas, Acornhoek, Matsulu")
     paid_status = st.radio("What do you want?", ["FREE Trial - 1 MONTH FREE after seminar", "I want to pay R199 now", "I will decide after seminar"])
     agree = st.checkbox("I want to attend the seminar")
 
@@ -97,17 +102,17 @@ if menu == "Admin - View Registrations":
         new_venue = st.text_input("New Venue", value=S_VENUE)
         new_time = st.text_input("New Time", value=S_TIME)
         if st.button("💾 SAVE New Date & Venue", type="primary"):
-            # Strong way: Delete old + Create new - always works
+            # UPSERT - Create or Update in one go, no delete needed
             try:
-                requests.delete(f"{URL}/rest/v1/seminar_settings?id=eq.1", headers=H, timeout=15)
-            except:
-                pass
-            ok = post("seminar_settings", {"id": 1, "seminar_date": new_date, "seminar_venue": new_venue, "seminar_time": new_time})
-            if ok:
-                st.success("Saved! Everyone will see new date & venue now!")
-                st.rerun()
-            else:
-                st.error("Still failed - Check Supabase SQL ran with 1 row")
+                up_h = {**H, "Prefer": "resolution=merge-duplicates,return=representation"}
+                r = requests.post(f"{URL}/rest/v1/seminar_settings", headers=up_h, json={"id": 1, "seminar_date": new_date, "seminar_venue": new_venue, "seminar_time": new_time}, timeout=15)
+                if r.status_code in [200, 201]:
+                    st.success("Saved! Everyone will see new date & venue now!")
+                    st.rerun()
+                else:
+                    st.error(f"Still failed: {r.status_code} - {r.text[:400]}")
+            except Exception as e:
+                st.error(f"Error: {e}")
 
         st.divider()
         st.subheader(f"All Registrations: {len(regs)}")
